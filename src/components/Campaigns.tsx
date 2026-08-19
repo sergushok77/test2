@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { Campaign, Week } from "../data";
 import { CHANNEL_META } from "../data";
 import { fmtInt, fmtMoney } from "../lib";
-import { ChannelIcon, Panel, Sparkline } from "../ui";
+import { ChannelIcon, IcTrash, Panel, Sparkline } from "../ui";
 
 type SortKey = "leads" | "cpl" | "roas";
 
@@ -31,7 +31,13 @@ function roasColor(r: number) {
   return "text-coral";
 }
 
-export function Campaigns({ week }: { week: Week }) {
+export function Campaigns({
+  week,
+  onDelete,
+}: {
+  week: Week;
+  onDelete?: (id: string) => void;
+}) {
   const [sort, setSort] = useState<{ k: SortKey; dir: 1 | -1 }>({ k: "roas", dir: -1 });
 
   const rows = useMemo(() => {
@@ -76,13 +82,24 @@ export function Campaigns({ week }: { week: Week }) {
                       </span>
                       <div className="min-w-0">
                         <div className="font-bold text-fog truncate flex items-center gap-2">
-                          {c.name}
+                          <span className="truncate">{c.name}</span>
                           {c.status === "paused" && (
-                            <span className="font-mono text-[9px] tracking-wider text-coral border border-coral/40 rounded px-1.5 py-px uppercase">пауза</span>
+                            <span className="font-mono text-[9px] tracking-wider text-coral border border-coral/40 rounded px-1.5 py-px uppercase shrink-0">пауза</span>
                           )}
+                          {c.manual && <span className="chip-hand shrink-0">ввод</span>}
                         </div>
                         <div className="text-[10.5px] text-dim">{meta.short}</div>
                       </div>
+                      {c.manual && onDelete && (
+                        <button
+                          onClick={() => onDelete(c.id)}
+                          title={`Удалить строку «${c.name}»`}
+                          type="button"
+                          className="ml-auto shrink-0 p-1.5 rounded-md text-dim opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-coral hover:bg-coral/10 transition-all duration-200 cursor-pointer"
+                        >
+                          <IcTrash className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </td>
                   <td className="px-2 py-3 min-w-[150px]">

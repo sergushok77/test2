@@ -16,6 +16,7 @@ export type Campaign = {
   roas: number;
   status: "active" | "paused";
   trend: number[];
+  manual?: boolean;
 };
 
 export type EmailStats = {
@@ -294,3 +295,111 @@ export const EVENTS: string[] = [
   "10:54 — сделка на 21 700 ₽ · Ретаргет, 3-е касание",
   "10:31 — SEO: статья «воронка продаж» вышла в топ-3",
 ];
+
+/* ============================================================
+   Ручной ввод: корректировки недели поверх данных CRM
+   ============================================================ */
+
+export type MetricKey = "sessions" | "leads" | "spend" | "revenue";
+
+export const METRIC_META: Record<MetricKey, { label: string; short: string; unit?: string }> = {
+  sessions: { label: "Сессии", short: "Сессии" },
+  leads: { label: "Лиды", short: "Лиды" },
+  spend: { label: "Расход", short: "Расход", unit: "₽" },
+  revenue: { label: "Выручка", short: "Выручка", unit: "₽" },
+};
+
+export type ManualCampaign = {
+  id: string;
+  name: string;
+  ch: Exclude<ChannelId, "direct">;
+  spend: number;
+  leads: number;
+  revenue: number;
+};
+
+export type ManualPatch = {
+  metrics: Partial<Record<MetricKey, number>>;
+  campaigns: ManualCampaign[];
+};
+
+export const EMPTY_PATCH: ManualPatch = { metrics: {}, campaigns: [] };
+
+export const patchSize = (p: ManualPatch) =>
+  Object.values(p.metrics).filter((v) => v != null).length + p.campaigns.length;
+
+/** синтетическая динамика по дням для кампании, введённой вручную */
+export function synthTrend(leads: number): number[] {
+  const wts = [0.7, 0.9, 1.1, 0.8, 1.3, 1.0, 1.2];
+  const s = wts.reduce((a, b) => a + b, 0);
+  return wts.map((x) => Math.max(0, Math.round((leads * x) / s)));
+}
+
+/** пропорционально перераспределить дневные значения под новую сумму */
+function rescale(values: number[], target: number): number[] {
+  const base = values.reduce((a, b) => a + b, 0);
+  if (base <= 0) return values.map(() => Math.round(target / values.length));
+  const k = target / base;
+  const out = values.map((v) => Math.max(0, Math.round(v * k)));
+  const drift = target - out.reduce((a, b) => a + b, 0);
+  out[out.length - 1] = Math.max(0, out[out.length - 1] + drift);
+  return out;
+}
+
+function toCampaign(mc: ManualCampaign): Campaign {
+  return {
+    id: mc.id,
+    name: mc.name,
+    ch: mc.ch,
+    budget: Math.max(mc.spend, Math.round((mc.spend * 1.15) / 100) * 100),
+    spend: mc.spend,
+    leads: mc.leads,
+    roas: mc.spend > 0 ? Math.round((mc.revenue / mc.spend) * 10) / 10 : 0,
+    status: "active",
+    trend: synthTrend(mc.leads),
+    manual: true,
+  };
+}
+
+/**
+ * Применить ручные корректировки: вернуть копию недели с пересчитанными
+ * дневными рядами (KPI, графики, воронка и каналы обновятся автоматически)
+ * и добавленными кампаниями.
+ */
+export function applyPatch(w: Week, patch: ManualPatch): Week {
+  if (patchSize(patch) === 0) return w;
+
+  const t = getTotals(w);
+  const mSpend = patch.campaigns.reduce((s, c) => s + c.spend, 0);
+  const mLeads = patch.campaigns.reduce((s, c) => s + c.leads, 0);
+  const mRevenue = patch.campaigns.reduce((s, c) => s + c.revenue, 0);
+
+  const days: DayRaw[] = w.days.map((d) => ({ ...d }));
+  const apply = (
+    get: (d: DayRaw) => number,
+    set: (d: DayRaw, v: number) => void,
+    target: number,
+  ) => {
+    const vals = rescale(
+      days.map(get),
+      Math.max(0, Math.round(target)),
+    );
+    days.forEach((d, i) => set(d, vals[i]));
+  };
+
+  apply((d) => d.s, (d, v) => (d.s = v), patch.metrics.sessions ?? t.sessions);
+  apply((d) => d.l, (d, v) => (d.l = v), patch.metrics.leads ?? t.leads + mLeads);
+  apply((d) => d.sp, (d, v) => (d.sp = v), patch.metrics.spend ?? t.spend + mSpend);
+  apply(
+    (d) => d.rv,
+    (d, v) => (d.rv = v),
+    patch.metrics.revenue ?? t.revenue + mRevenue,
+  );
+
+  return {
+    ...w,
+    days,
+    split: splitWeek(days),
+    campaigns: [...w.campaigns, ...patch.campaigns.map(toCampaign)],
+  };
+}

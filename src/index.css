@@ -230,6 +230,220 @@ body {
   }
 }
 
+/* ---------- формы ручного ввода ---------- */
+
+.lbl {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-dim);
+}
+
+.field {
+  width: 100%;
+  background: #0c1310;
+  border: 1px solid rgba(233, 242, 236, 0.1);
+  border-radius: 9px;
+  padding: 9px 12px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--color-fog);
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.field::placeholder {
+  color: rgba(140, 163, 150, 0.42);
+}
+
+.field:hover {
+  border-color: rgba(233, 242, 236, 0.2);
+}
+
+.field:focus {
+  border-color: rgba(86, 217, 160, 0.65);
+  box-shadow: 0 0 0 3px rgba(86, 217, 160, 0.12);
+  background: #0d1611;
+}
+
+.field-err,
+.field-err:focus {
+  border-color: rgba(240, 112, 90, 0.7);
+  box-shadow: 0 0 0 3px rgba(240, 112, 90, 0.12);
+}
+
+select.field option {
+  background: #101713;
+  color: var(--color-fog);
+}
+
+.err {
+  margin-top: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--color-coral);
+}
+
+.seg {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  background: #0c1310;
+  border: 1px solid rgba(233, 242, 236, 0.08);
+  border-radius: 10px;
+}
+
+.seg button {
+  padding: 7px 14px;
+  border-radius: 7px;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-mute);
+  transition: color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+  cursor: pointer;
+}
+
+.seg button:hover {
+  color: var(--color-fog);
+}
+
+.seg button.on {
+  background: rgba(240, 112, 90, 0.16);
+  color: #f79c8b;
+  box-shadow: inset 0 0 0 1px rgba(240, 112, 90, 0.35);
+}
+
+.btn-coral {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 18px;
+  border-radius: 9px;
+  background: var(--color-coral);
+  color: #1d0f0b;
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.15s ease, background 0.25s ease;
+}
+
+.btn-coral:hover {
+  filter: brightness(1.12);
+  transform: translateY(-1px);
+}
+
+.btn-coral:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.btn-coral.btn-ok {
+  background: var(--color-mint);
+  color: #08130d;
+}
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(233, 242, 236, 0.12);
+  background: transparent;
+  color: var(--color-mute);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.btn-ghost:hover {
+  color: var(--color-fog);
+  border-color: rgba(233, 242, 236, 0.3);
+  background: rgba(233, 242, 236, 0.04);
+}
+
+.btn-ghost-sm {
+  padding: 5px 10px;
+  font-size: 10.5px;
+  border-radius: 7px;
+}
+
+.chip-hand {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(240, 112, 90, 0.45);
+  background: rgba(240, 112, 90, 0.1);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #f79c8b;
+}
+
+.entry-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 6px 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(233, 242, 236, 0.1);
+  background: rgba(233, 242, 236, 0.03);
+  font-size: 11.5px;
+  color: var(--color-mute);
+  animation: chipin 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+@keyframes chipin {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.94);
+  }
+}
+
+.entry-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 999px;
+  color: var(--color-dim);
+  transition: color 0.15s ease, background 0.15s ease;
+  cursor: pointer;
+}
+
+.entry-x:hover {
+  color: var(--color-coral);
+  background: rgba(240, 112, 90, 0.14);
+}
+
+.shake {
+  animation: shake 0.4s ease;
+}
+
+@keyframes shake {
+  10%, 90% { transform: translateX(-1px); }
+  20%, 80% { transform: translateX(2px); }
+  30%, 50%, 70% { transform: translateX(-3px); }
+  40%, 60% { transform: translateX(3px); }
+}
+
+.pulse-dot {
+  animation: blink 2.2s ease-in-out infinite;
+}
+
 /* ---------- reduced motion ---------- */
 
 @media (prefers-reduced-motion: reduce) {

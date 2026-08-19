@@ -1,23 +1,27 @@
-import { useMemo, useState } from "react";
-import type { ChannelId, Totals } from "./data";
+import { useEffect, useMemo, useState } from "react";
+import type { ChannelId, ManualCampaign, ManualPatch, MetricKey, Totals } from "./data";
 import {
   CHANNEL_META,
   CHANNEL_ORDER,
+  EMPTY_PATCH,
   MONTH_PLAN,
   WEEKS,
   WEEK_44_SPLIT,
   WEEK_44_TOTALS,
+  applyPatch,
   getChannels,
   getTotals,
+  patchSize,
 } from "./data";
 import { fmtCompact, fmtPct } from "./lib";
-import { CountUp, IcBolt, IcCoin, IcMegaphone, Reveal } from "./ui";
+import { CountUp, IcBolt, IcCoin, IcMegaphone, IcPencil, Reveal } from "./ui";
 import { TopBar } from "./components/TopBar";
 import { KpiSection } from "./components/Kpi";
 import { MainChart } from "./components/MainChart";
 import { EmailCard, Funnel } from "./components/Panels";
 import { Channels } from "./components/Channels";
 import { Campaigns } from "./components/Campaigns";
+import { ManualEntry } from "./components/ManualEntry";
 
 const SPEND_MIX: Record<ChannelId, number> = { organic: 0.13, paid: 0.52, social: 0.25, email: 0.05, direct: 0.05 };
 
@@ -46,28 +50,92 @@ const CHANNELS_44 = CHANNEL_ORDER.map((id, idx) => {
   };
 });
 
+const LS_KEY = "pulse-week-manual-v1";
+
+function loadManual(): Record<string, ManualPatch> {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, ManualPatch>;
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
 export default function App() {
   const [weekIdx, setWeekIdx] = useState(WEEKS.length - 1);
+  const [manual, setManual] = useState<Record<string, ManualPatch>>(loadManual);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify(manual));
+    } catch {
+      /* приватный режим — пропускаем */
+    }
+  }, [manual]);
+
   const week = WEEKS[weekIdx];
+  const patch = manual[week.id] ?? EMPTY_PATCH;
+  const patchCount = patchSize(patch);
 
-  const totals = useMemo(() => getTotals(week), [week]);
-  const prevTotals = weekIdx > 0 ? getTotals(WEEKS[weekIdx - 1]) : TOTALS_44;
-  const prevChannels = weekIdx > 0 ? getChannels(WEEKS[weekIdx - 1]) : CHANNELS_44;
+  /* неделя с применёнными ручными корректировками — её видят все секции */
+  const viewWeek = useMemo(() => applyPatch(week, patch), [week, patch]);
 
-  const planSum = WEEKS.slice(0, weekIdx + 1).reduce((a, w) => a + getTotals(w).revenue, 0);
+  const totals = useMemo(() => getTotals(viewWeek), [viewWeek]);
+  const prevTotals = useMemo(() => {
+    if (weekIdx === 0) return TOTALS_44;
+    const pw = WEEKS[weekIdx - 1];
+    return getTotals(applyPatch(pw, manual[pw.id] ?? EMPTY_PATCH));
+  }, [weekIdx, manual]);
+  const prevChannels = useMemo(() => {
+    if (weekIdx === 0) return CHANNELS_44;
+    const pw = WEEKS[weekIdx - 1];
+    return getChannels(applyPatch(pw, manual[pw.id] ?? EMPTY_PATCH));
+  }, [weekIdx, manual]);
+
+  const planSum = WEEKS.slice(0, weekIdx + 1).reduce(
+    (a, w) => a + getTotals(applyPatch(w, manual[w.id] ?? EMPTY_PATCH)).revenue,
+    0,
+  );
   const planPct = (planSum / MONTH_PLAN) * 100;
 
+  /* ---- обработчики ручного ввода ---- */
+  const mutatePatch = (fn: (p: ManualPatch) => ManualPatch) =>
+    setManual((m) => ({ ...m, [week.id]: fn(m[week.id] ?? EMPTY_PATCH) }));
+
+  const addManualCampaign = (c: ManualCampaign) =>
+    mutatePatch((p) => ({ ...p, campaigns: [...p.campaigns, c] }));
+
+  const removeManualCampaign = (id: string) =>
+    mutatePatch((p) => ({ ...p, campaigns: p.campaigns.filter((c) => c.id !== id) }));
+
+  const setManualMetric = (k: MetricKey, v: number | null) =>
+    mutatePatch((p) => {
+      const metrics = { ...p.metrics };
+      if (v == null) delete metrics[k];
+      else metrics[k] = v;
+      return { ...p, metrics };
+    });
+
+  const resetManual = () =>
+    setManual((m) => {
+      const next = { ...m };
+      delete next[week.id];
+      return next;
+    });
+
   const insights = useMemo(() => {
-    const bestDay = week.days.reduce((a, b) => (b.rv > a.rv ? b : a), week.days[0]);
+    const bestDay = viewWeek.days.reduce((a, b) => (b.rv > a.rv ? b : a), viewWeek.days[0]);
     const dayShare = (bestDay.rv / totals.revenue) * 100;
     const leadByCh = CHANNEL_ORDER.map((id, idx) => ({
       id,
-      leads: week.split.reduce((a, d) => a + d.l[idx], 0),
+      leads: viewWeek.split.reduce((a, d) => a + d.l[idx], 0),
     }));
     const topCh = leadByCh.reduce((a, b) => (b.leads > a.leads ? b : a), leadByCh[0]);
-    const topCamp = week.campaigns.reduce((a, b) => (b.roas > a.roas ? b : a), week.campaigns[0]);
+    const topCamp = viewWeek.campaigns.reduce((a, b) => (b.roas > a.roas ? b : a), viewWeek.campaigns[0]);
     return { bestDay, dayShare, topCh, topCamp };
-  }, [week, totals]);
+  }, [viewWeek, totals]);
 
   return (
     <div className="relative min-h-screen">
@@ -145,13 +213,21 @@ export default function App() {
         {/* ======= контент недели (перезапускает анимации при смене) ======= */}
         <main key={week.id} className="swap space-y-4 sm:space-y-5 pb-10">
           <Reveal>
-            <KpiSection week={week} totals={totals} prev={prevTotals} planPct={planPct} planSum={planSum} />
+            <KpiSection week={viewWeek} totals={totals} prev={prevTotals} planPct={planPct} planSum={planSum} />
           </Reveal>
 
           {/* инсайты */}
           <Reveal delay={80}>
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="font-mono text-[10.5px] tracking-[0.22em] uppercase text-dim mr-1">Инсайты недели</span>
+              {patchCount > 0 && (
+                <span className="inline-flex items-center gap-2.5 pl-2 pr-4 py-1.5 rounded-full border border-coral/40 bg-coral/10 text-[12px] text-fog transition-all duration-200 hover:-translate-y-0.5">
+                  <span className="flex items-center justify-center w-6 h-6 rounded-full text-coral bg-coral/15">
+                    <IcPencil className="w-3.5 h-3.5" />
+                  </span>
+                  Ручной ввод: {patchCount} {patchCount === 1 ? "правка" : patchCount < 5 ? "правки" : "правок"} — сводка пересчитана
+                </span>
+              )}
               {[
                 {
                   icon: <IcCoin className="w-3.5 h-3.5" />,
@@ -188,27 +264,41 @@ export default function App() {
           {/* график + воронка + email */}
           <div className="grid grid-cols-12 gap-4 sm:gap-5">
             <Reveal className="col-span-12 lg:col-span-8" delay={60}>
-              <MainChart week={week} />
+              <MainChart week={viewWeek} />
             </Reveal>
             <div className="col-span-12 lg:col-span-4 flex flex-col gap-4 sm:gap-5">
               <Reveal delay={140} className="flex-1 flex flex-col [&>div]:flex-1">
-                <Funnel week={week} />
+                <Funnel week={viewWeek} />
               </Reveal>
               <Reveal delay={200}>
-                <EmailCard week={week} />
+                <EmailCard week={viewWeek} />
               </Reveal>
             </div>
           </div>
 
-          {/* источники + кампании */}
+          {/* источники + ручной ввод */}
           <div className="grid grid-cols-12 gap-4 sm:gap-5">
             <Reveal className="col-span-12 lg:col-span-5" delay={60}>
-              <Channels week={week} prevChannels={prevChannels} />
+              <Channels week={viewWeek} prevChannels={prevChannels} />
             </Reveal>
             <Reveal className="col-span-12 lg:col-span-7" delay={140}>
-              <Campaigns week={week} />
+              <ManualEntry
+                key={week.id}
+                weekLabel={`Неделя ${week.num}`}
+                patch={patch}
+                totals={totals}
+                onAddCampaign={addManualCampaign}
+                onRemoveCampaign={removeManualCampaign}
+                onSetMetric={setManualMetric}
+                onReset={resetManual}
+              />
             </Reveal>
           </div>
+
+          {/* кампании */}
+          <Reveal delay={60}>
+            <Campaigns week={viewWeek} onDelete={removeManualCampaign} />
+          </Reveal>
         </main>
 
         {/* ======= футер ======= */}

@@ -78,6 +78,26 @@ export const IcMegaphone = ({ className = base }: IcProps) => (
   </svg>
 );
 
+export const IcTrash = ({ className = base }: IcProps) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+    <path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5" />
+    <path d="M10 11v5M14 11v5" />
+  </svg>
+);
+
+export const IcPencil = ({ className = base }: IcProps) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+    <path d="m14.5 5 4.5 4.5L8.5 20H4v-4.5L14.5 5Z" />
+    <path d="m12.5 7 4.5 4.5" />
+  </svg>
+);
+
+export const IcCheck = ({ className = base }: IcProps) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </svg>
+);
+
 export function ChannelIcon({ id, className = base }: { id: ChannelId; className?: string }) {
   switch (id) {
     case "organic":
